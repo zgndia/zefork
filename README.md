@@ -124,6 +124,8 @@ To upgrade later, run `scoop update glazefork/zefork`.
 > [!NOTE]
 > Looking for upstream `glzr-io/zebar` instead? Official installers and `winget` / `extras/zebar` install upstream, not ZeFork.
 
+Having trouble with SmartScreen, WebView2, `gpuUsage`, or config paths? See [Windows Troubleshooting](docs/TROUBLESHOOTING.md).
+
 ## What to expect
 
 **Existing configs stay intact.** ZeFork reads `~/.zefork` first; if `~/.zefork` does not exist and `~/.glzr/zebar` does, it reuses `~/.glzr/zebar` automatically. It only writes `settings.json` and installs the embedded starter pack on first run when no config directory exists yet.
