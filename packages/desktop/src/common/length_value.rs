@@ -1,4 +1,4 @@
-use std::str::FromStr;
+use std::{str::FromStr, sync::LazyLock};
 
 use anyhow::{bail, Context};
 use regex::Regex;
@@ -39,7 +39,8 @@ impl FromStr for LengthValue {
   type Err = anyhow::Error;
 
   /// Parses a string containing a number followed by a unit (`px`, `%`).
-  /// Allows for negative and fractional numbers.
+  /// Allows for negative and fractional numbers. Bare numbers are pixels
+  /// and surrounding whitespace is ignored.
   ///
   /// Example:
   /// ```
@@ -47,15 +48,18 @@ impl FromStr for LengthValue {
   /// LengthValue::from_str("50.5%") // { amount: 50.5, unit: LengthUnit::Percentage }
   /// ```
   fn from_str(unparsed: &str) -> anyhow::Result<Self> {
-    let units_regex = Regex::new(r"([+-]?\d+(?:\.\d+)?)(%|px)?")?;
+    static LENGTH: LazyLock<Regex> = LazyLock::new(|| {
+      Regex::new(r"\A([+-]?[0-9]+(?:\.[0-9]+)?)(%|px)?\z")
+        .expect("Invalid regex.")
+    });
 
     let err_msg = format!(
       "Not a valid length value '{}'. Must be of format '10px' or '10%'.",
       unparsed
     );
 
-    let captures = units_regex
-      .captures(unparsed)
+    let captures = LENGTH
+      .captures(unparsed.trim())
       .context(err_msg.to_string())?;
 
     let unit_str = captures.get(2).map_or("", |m| m.as_str());
@@ -143,8 +147,24 @@ mod tests {
         unit: LengthUnit::Pixel,
       }
     );
+    assert_eq!(
+      LengthValue::from_str("  +2%  ").unwrap(),
+      LengthValue {
+        amount: 2.0,
+        unit: LengthUnit::Percentage,
+      }
+    );
     assert!(LengthValue::from_str("abc").is_err());
     assert!(LengthValue::from_str("").is_err());
+  }
+
+  #[test]
+  fn rejects_partial_matches() {
+    for input in
+      ["100em", "foo10bar", "50%extra", "12.5.3px", "10px%", "1 px"]
+    {
+      assert!(LengthValue::from_str(input).is_err(), "{input}");
+    }
   }
 
   #[test]
