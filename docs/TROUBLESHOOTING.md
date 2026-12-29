@@ -29,7 +29,7 @@ After the hash or attestation matches, you can proceed through SmartScreen for t
 ZeFork uses Tauri and depends on the **Microsoft Edge WebView2 Evergreen** runtime on Windows. If WebView2 is missing or outdated, ZeFork will fail to start or render widgets.
 
 - Install or update the Evergreen runtime from Microsoft: [Microsoft Edge WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/).
-- If widgets fail to load stale assets after an update, stop `zefork.exe` and clear the WebView cache at `%APPDATA%\zefork\webview-cache` (resolved via Tauri `BaseDirectory::Data` + `zefork/webview-cache`), then relaunch ZeFork.
+- If widgets serve stale assets after an update, stop `zefork.exe` and clear the WebView cache at `%APPDATA%\zefork\webview-cache` (resolved via Tauri `BaseDirectory::Data` + `zefork/webview-cache`), then relaunch ZeFork.
 
 ## `cpu.gpuUsage` is `null` (or GPU pill is hidden)
 
@@ -44,6 +44,7 @@ The `gpuUsage` field on the `cpu` provider is **Windows + NVIDIA only**:
   ```
 
   (launched without a console window via `CREATE_NO_WINDOW`).
+
 - If `nvidia-smi` is not found (`ErrorKind::NotFound`), ZeFork caches that result for the current `CpuProvider` lifetime so it does not repeatedly spawn a missing executable. After installing or updating NVIDIA drivers, restart ZeFork.
 - On AMD, Intel, or headless hosts without `nvml.dll`/`nvidia-smi`, `cpu.gpuUsage` returning `null` is expected and the starter bar hides the GPU pill.
 
@@ -62,14 +63,14 @@ zefork startup --config-dir "C:\path\to\config"
 
 Key files and directories used by ZeFork:
 
-| Purpose | Path |
-| --- | --- |
-| Settings | `<config_dir>\settings.json` |
-| Error log (`ERROR` level only) | `<config_dir>\errors.log` |
-| Marketplace metadata | `<config_dir>\.marketplace\` |
-| WebView cache | `<OS app data>\zefork\webview-cache` |
-| Downloaded packs | `<OS app data>\zefork\downloads` (falls back to `<OS app data>\zebar\downloads` if `zefork\downloads` is empty or missing and the legacy folder has entries) |
-| Config migration state | `<OS app data>\zebar\.migrations.json` |
+| Purpose                        | Path                                                                                                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Settings                       | `<config_dir>\settings.json`                                                                                                                                 |
+| Error log (`ERROR` level only) | `<config_dir>\errors.log`                                                                                                                                    |
+| Marketplace metadata           | `<config_dir>\.marketplace\`                                                                                                                                 |
+| WebView cache                  | `<OS app data>\zefork\webview-cache`                                                                                                                         |
+| Downloaded packs               | `<OS app data>\zefork\downloads` (falls back to `<OS app data>\zebar\downloads` if `zefork\downloads` is empty or missing and the legacy folder has entries) |
+| Config migration state         | `<OS app data>\zebar\.migrations.json`                                                                                                                       |
 
 On first run (when `settings.json` does not exist yet in `<config_dir>`), ZeFork checks whether `glazefork` or `glazewm` is available on `PATH` (via `where` on Windows) and defaults startup to `with-glazewm` if found, or `vanilla` otherwise.
 
@@ -79,7 +80,7 @@ ZeFork enforces a single running instance via `tauri-plugin-single-instance`:
 
 - Running `zefork` with **no subcommand** while an instance is already running does nothing if at least one widget window is still open. If all widgets were closed or destroyed (for example, after a window manager restart), ZeFork re-runs `startup` to recreate them.
 - Running `zefork startup`, `zefork start-widget`, or `zefork start-widget-preset` forwards that command to the already running instance and exits the new process.
-- Running `zefork query monitors` requires an already running instance of ZeFork.
+- Running `zefork query monitors` runs standalone without connecting to a running instance of ZeFork. It reads the monitor list from `MonitorState::new` in its own process and prints it before single-instance handling runs, so no running `zefork.exe` is needed.
 
 If you need a clean restart (for example, after driver or config changes), exit the existing `zefork.exe` from the system tray (or stop the process) before launching it again.
 
