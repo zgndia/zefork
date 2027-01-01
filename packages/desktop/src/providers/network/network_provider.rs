@@ -34,6 +34,17 @@ pub struct NetworkProvider {
   netinfo: Networks,
 }
 
+/// Converts bytes transferred during one refresh interval to bytes per
+/// second.
+///
+/// Intervals below 1ms are treated as 1ms, same as `SyncInterval`.
+fn bytes_per_sec(bytes: u64, refresh_interval_ms: u64) -> u64 {
+  let per_sec =
+    u128::from(bytes) * 1000 / u128::from(refresh_interval_ms.max(1));
+
+  u64::try_from(per_sec).unwrap_or(u64::MAX)
+}
+
 impl NetworkProvider {
   pub fn new(
     config: NetworkProviderConfig,
@@ -53,12 +64,13 @@ impl NetworkProvider {
     let default_interface = netdev::get_default_interface().ok();
 
     let (received, total_received) = Self::bytes_received(&self.netinfo);
-    let received_per_sec = received / self.config.refresh_interval * 1000;
+    let received_per_sec =
+      bytes_per_sec(received, self.config.refresh_interval);
 
     let (transmitted, total_transmitted) =
       Self::bytes_transmitted(&self.netinfo);
     let transmitted_per_sec =
-      transmitted / self.config.refresh_interval * 1000;
+      bytes_per_sec(transmitted, self.config.refresh_interval);
 
     Ok(NetworkOutput {
       default_interface: default_interface
@@ -216,5 +228,36 @@ impl Provider for NetworkProvider {
         }
       }
     }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::bytes_per_sec;
+
+  #[test]
+  fn zero_interval_is_treated_as_one_ms() {
+    assert_eq!(bytes_per_sec(0, 0), 0);
+    assert_eq!(bytes_per_sec(5, 0), 5000);
+    assert_eq!(bytes_per_sec(5, 0), bytes_per_sec(5, 1));
+  }
+
+  #[test]
+  fn keeps_transfers_smaller_than_the_interval() {
+    assert_eq!(bytes_per_sec(500, 1000), 500);
+    assert_eq!(bytes_per_sec(4999, 5000), 999);
+    assert_eq!(bytes_per_sec(1234, 1000), 1234);
+  }
+
+  #[test]
+  fn scales_to_one_second() {
+    assert_eq!(bytes_per_sec(1000, 500), 2000);
+    assert_eq!(bytes_per_sec(10_000, 5000), 2000);
+  }
+
+  #[test]
+  fn large_values_do_not_overflow() {
+    assert_eq!(bytes_per_sec(u64::MAX, 1000), u64::MAX);
+    assert_eq!(bytes_per_sec(u64::MAX, 1), u64::MAX);
   }
 }
